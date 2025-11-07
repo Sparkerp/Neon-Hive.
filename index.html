@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Hive</title>
+<style>
+body { margin:0; font-family:'Courier New', monospace; background:#0a001f; color:#ff4aff; }
+nav { display:flex; justify-content:space-between; padding:15px 30px; background:linear-gradient(90deg,#3b0a54,#0a1f3b); border-bottom:2px solid #ff4aff; }
+nav a { color:#ff4aff; text-decoration:none; margin:0 10px; }
+nav a:hover { text-shadow:0 0 10px #ff4aff; }
+#authArea input, #authArea button { font-family:monospace; padding:5px; margin-left:5px; border-radius:3px; border:1px solid #ff4aff; background:#0a001f; color:#ff4aff; }
+#pages>div { display:none; padding:20px; }
+textarea, button { font-family:monospace; width:100%; margin-bottom:10px; padding:8px; border-radius:4px; border:1px solid #ff4aff; background:#1b0033; color:#ff4aff; }
+button:hover { box-shadow:0 0 10px #ff4aff; cursor:pointer; }
+.post { background:#1b0033; border:1px solid #ff4aff; padding:12px; margin-bottom:12px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; position:relative; }
+.post-content { flex:1; word-break:break-word; padding-right:10px; }
+.post-buttons button { font-size:0.8em; margin-left:5px; padding:2px 6px; background:#1b0033; border:1px solid #ff2a8f; color:#ff2a8f; border-radius:3px; cursor:pointer; }
+.post-buttons button:hover { box-shadow:0 0 10px #ff4aff; }
+.copied-msg { position:absolute; top:-20px; right:0; font-size:0.8em; color:#0f0; animation:fade 1.2s forwards; }
+@keyframes fade { 0%{opacity:1} 100%{opacity:0} }
+h1,h2 { text-shadow:0 0 10px #ff4aff; }
+</style>
+</head>
+<body>
+
+<nav>
+    <div>
+        <a href="#" onclick="showPage('home')">Home</a>
+        <a href="#" onclick="showPage('create')" id="createLink" style="display:none;">Create</a>
+        <a href="#" onclick="showPage('about')">About</a>
+    </div>
+    <div id="authArea">
+        <input type="password" id="loginCode" placeholder="Enter Code">
+        <button id="loginBtn">Login</button>
+    </div>
+</nav>
+
+<div id="pages">
+    <div id="home">
+        <h1>Neon Hive Feed</h1>
+        <div id="homePosts"></div>
+    </div>
+
+    <div id="create">
+        <h1>Your Creations</h1>
+        <div id="createForm">
+            <textarea id="postText" placeholder="Enter your text..."></textarea>
+            <button id="postBtn">Post</button>
+        </div>
+        <div id="myCreations"></div>
+    </div>
+
+    <div id="about">
+        <h2>About Neon Hive</h2>
+        <p>Owner-only create/edit/delete. Everyone can view posts on Home with copy option.</p>
+    </div>
+</div>
+
+<script>
+const ownerCode = "fenixladybird@gmail.com";
+let isOwner = false;
+let posts = JSON.parse(localStorage.getItem('posts') || "[]");
+
+const authArea = document.getElementById('authArea');
+const loginBtn = document.getElementById('loginBtn');
+const loginCode = document.getElementById('loginCode');
+const createLink = document.getElementById('createLink');
+const postText = document.getElementById('postText');
+const myCreations = document.getElementById('myCreations');
+const homePosts = document.getElementById('homePosts');
+
+function showPage(page) {
+    document.querySelectorAll('#pages>div').forEach(d => d.style.display = 'none');
+    document.getElementById(page).style.display = 'block';
+    if(page === 'create' && isOwner) renderCreations();
+    if(page === 'home') renderHomePosts();
+}
+
+function renderHomePosts() {
+    homePosts.innerHTML = '';
+    if(posts.length === 0) {
+        homePosts.innerHTML = '<div class="post"><div class="post-content">No posts yet.</div></div>';
+        return;
+    }
+
+    posts.slice().reverse().forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'post';
+
+        const content = document.createElement('div');
+        content.className = 'post-content';
+        content.textContent = p;
+        div.appendChild(content);
+
+        const btns = document.createElement('div');
+        btns.className = 'post-buttons';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.textContent = 'Copy';
+        copyBtn.onclick = () => {
+            navigator.clipboard.writeText(p).then(() => showCopied(div));
+        };
+        btns.appendChild(copyBtn);
+
+        if(isOwner) {
+            const editBtn = document.createElement('button');
+            editBtn.textContent = 'Edit';
+            editBtn.onclick = () => {
+                const postIndex = posts.length - 1 - i;
+                const newText = prompt('Edit your creation:', posts[postIndex]);
+                if(newText !== null && newText.trim() !== '') {
+                    posts[postIndex] = newText.trim();
+                    localStorage.setItem('posts', JSON.stringify(posts));
+                    renderHomePosts();
+                    renderCreations();
+                }
+            };
+            btns.appendChild(editBtn);
+
+            const delBtn = document.createElement('button');
+            delBtn.textContent = 'Delete';
+            delBtn.onclick = () => {
+                posts.splice(posts.length - 1 - i, 1);
+                localStorage.setItem('posts', JSON.stringify(posts));
+                renderHomePosts();
+                renderCreations();
+            };
+            btns.appendChild(delBtn);
+        }
+
+        div.appendChild(btns);
+        homePosts.appendChild(div);
+    });
+}
+
+function renderCreations() {
+    myCreations.innerHTML = '';
+    if(posts.length === 0) {
+        myCreations.innerHTML = '<div class="post"><div class="post-content">No creations yet.</div></div>';
+        return;
+    }
+
+    posts.slice().reverse().forEach((p, i) => {
+        const div = document.createElement('div');
+        div.className = 'post';
+
+        const content = document.createElement('div');
+        content.className = 'post-content';
+        content.textContent = p;
+        div.appendChild(content);
+
+        const btns = document.createElement('div');
+        btns.className = 'post-buttons';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.textContent = 'Copy';
+        copyBtn.onclick = () => {
+            navigator.clipboard.writeText(p).then(() => showCopied(div));
+        };
+        btns.appendChild(copyBtn);
+
+        const editBtn = document.createElement('button');
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = () => {
+            const postIndex = posts.length - 1 - i;
+            const newText = prompt('Edit your creation:', posts[postIndex]);
+            if(newText !== null && newText.trim() !== '') {
+                posts[postIndex] = newText.trim();
+                localStorage.setItem('posts', JSON.stringify(posts));
+                renderCreations();
+                renderHomePosts();
+            }
+        };
+        btns.appendChild(editBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = () => {
+            posts.splice(posts.length - 1 - i, 1);
+            localStorage.setItem('posts', JSON.stringify(posts));
+            renderCreations();
+            renderHomePosts();
+        };
+        btns.appendChild(delBtn);
+
+        div.appendChild(btns);
+        myCreations.appendChild(div);
+    });
+}
+
+function showCopied(postDiv) {
+    const msg = document.createElement('div');
+    msg.className = 'copied-msg';
+    msg.textContent = 'Copied!';
+    postDiv.appendChild(msg);
+    setTimeout(() => msg.remove(), 1200);
+}
+
+loginBtn.addEventListener('click', () => {
+    if(loginCode.value.trim() === ownerCode) {
+        isOwner = true;
+        authArea.innerHTML = `<span>Owner</span> <button id="logoutBtn">Logout</button>`;
+        createLink.style.display = 'inline';
+        document.getElementById('logoutBtn').onclick = () => location.reload();
+        renderHomePosts();
+    } else alert('Wrong code. Only owner can create/edit.');
+});
+
+document.getElementById('postBtn').addEventListener('click', () => {
+    const text = postText.value.trim();
+    if(text !== '') {
+        posts.push(text);
+        localStorage.setItem('posts', JSON.stringify(posts));
+        postText.value = '';
+        renderCreations();
+        renderHomePosts();
+    }
+});
+
+showPage('home');
+renderHomePosts();
+</script>
+
+</body>
+</html>
